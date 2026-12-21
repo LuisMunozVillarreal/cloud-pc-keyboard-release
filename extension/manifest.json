@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Cloud PC Keyboard Release",
+  "version": "0.1.0",
+  "description": "Tap left Ctrl and left Alt together to release keyboard capture without leaving full screen. Click to resume.",
+  "content_scripts": [{
+    "matches": ["https://windows.cloud.microsoft/*", "https://client.wvd.microsoft.com/*", "https://windows365.microsoft.com/*"],
+    "js": ["release.js"],
+    "run_at": "document_start",
+    "world": "MAIN"
+  }]
+}
