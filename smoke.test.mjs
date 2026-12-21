@@ -34,7 +34,8 @@ for (const enabled of [false,true]) {
     const p = ctx.pages()[0];
     p.setDefaultTimeout(3500);
     await p.goto('https://windows.cloud.microsoft/webclient/');
-    await p.click('button');
+    // Allow the first headed Chromium window to finish rendering on cold CI runners.
+    await p.locator('button').click({ timeout: 30000 });
     await p.waitForFunction(() => window.ready);
     await p.keyboard.press('ControlLeft+AltLeft+KeyK');
     assert.deepEqual(await p.evaluate(()=>keys),['ControlLeft','AltLeft','KeyK']);
