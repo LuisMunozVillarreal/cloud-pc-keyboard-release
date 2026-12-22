@@ -1,6 +1,6 @@
 {
   "name": "cloud-pc-keyboard-release",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scripts": {
     "test": "node --test smoke.test.mjs"
   },

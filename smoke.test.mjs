@@ -34,6 +34,13 @@ for (const enabled of [false,true]) {
     const p = ctx.pages()[0];
     p.setDefaultTimeout(3500);
     await p.goto('https://windows.cloud.microsoft/webclient/');
+    // Use a separate window so switching away doesn't exit tab fullscreen.
+    const cdp = await ctx.newCDPSession(p);
+    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+    const popup = p.waitForEvent('popup');
+    await p.evaluate(() => { window.open('about:blank', '', 'popup,width=400,height=300'); });
+    const other = await popup;
+    await p.bringToFront();
     // Allow the first headed Chromium window to finish rendering on cold CI runners.
     await p.locator('button').click({ timeout: 30000 });
     await p.waitForFunction(() => window.ready);
@@ -47,6 +54,15 @@ for (const enabled of [false,true]) {
     await p.evaluate(()=>navigator.keyboard.lock());
     await p.keyboard.press('KeyB');
     assert.equal(await p.evaluate(()=>keys.includes('KeyB')),false);
+    await other.bringToFront();
+    await p.waitForFunction(() => !document.hasFocus(), null, { polling: 50 });
+    assert.ok(await p.locator('[data-cloud-pc-local]').count());
+    await p.bringToFront();
+    await p.waitForFunction(() => document.hasFocus() && !document.querySelector('[data-cloud-pc-local]'));
+    await p.keyboard.press('KeyD');
+    assert.ok(await p.evaluate(() => keys.includes('KeyD') && !!document.fullscreenElement));
+    await p.keyboard.press('ControlLeft+AltLeft');
+    await p.locator('[data-cloud-pc-local]').waitFor();
     await p.mouse.click(400,300);
     await p.waitForFunction(()=>!document.querySelector('[data-cloud-pc-local]'));
     await p.keyboard.press('KeyC');

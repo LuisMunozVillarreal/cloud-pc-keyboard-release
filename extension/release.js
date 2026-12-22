@@ -3,14 +3,14 @@
   if (!keyboard?.lock || !keyboard.unlock) return;
   const lock = keyboard.lock.bind(keyboard);
   const unlock = keyboard.unlock.bind(keyboard);
-  let request, shield, restoring = false;
+  let request, shield, restoringPanel, leftWindow = false;
   const down = new Set();
   const reset = () => { down.clear(); candidate = false; };
   let candidate = false;
 
   // Remember the site's exact lock, including any restricted set of keys.
   keyboard.lock = async (...args) => {
-    if (shield) return; // Ignore automatic retries until an explicit click.
+    if (shield) return; // Ignore automatic retries while the keyboard is local.
     const current = { args };
     request = current;
     try {
@@ -28,11 +28,34 @@
   };
   function clear() {
     reset();
+    leftWindow = false;
     shield?.remove();
     shield = undefined;
   }
   document.addEventListener('fullscreenchange', clear, true);
-  window.addEventListener('blur', reset);
+  window.addEventListener('blur', event => {
+    reset();
+    if (event.isTrusted && shield && !document.hasFocus()) leftWindow = true;
+  });
+  window.addEventListener('focus', event => {
+    if (!event.isTrusted || !leftWindow || !document.hasFocus()) return;
+    leftWindow = false;
+    if (document.fullscreenElement) resume();
+  });
+
+  async function resume() {
+    const panel = shield;
+    if (!panel || restoringPanel === panel) return;
+    restoringPanel = panel;
+    try {
+      await lock(...request.args);
+      if (shield === panel) clear();
+    } catch {
+      if (shield === panel) panel.firstChild.textContent = 'Keyboard capture failed · Click to retry';
+    } finally {
+      if (restoringPanel === panel) restoringPanel = undefined;
+    }
+  }
 
   function release() {
     unlock();
@@ -42,21 +65,14 @@
     panel.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;margin:0;padding:0;background:transparent;cursor:pointer';
     const badge = document.createElement('span');
     badge.style.cssText = 'position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#162536;color:white;font:15px system-ui;padding:8px 16px;border-radius:10px';
-    badge.textContent = 'Local keyboard · Click to resume Cloud PC';
+    badge.textContent = 'Local keyboard · Switch back or click to resume Cloud PC';
     panel.append(badge);
     document.body.append(panel);
     shield = panel;
     panel.showPopover();
-    panel.addEventListener('click', async event => {
+    panel.addEventListener('click', event => {
       event.stopPropagation();
-      if (!event.isTrusted || restoring || shield !== panel) return;
-      restoring = true;
-      try {
-        await lock(...request.args);
-        if (shield === panel) clear();
-      } catch {
-        badge.textContent = 'Keyboard capture failed · Click to retry';
-      } finally { restoring = false; }
+      if (event.isTrusted && shield === panel) resume();
     });
   }
 
